@@ -1,0 +1,144 @@
+@extends('layouts.teacher')
+
+@section('title', 'Modifier la question')
+
+@section('content')
+    <div class="mb-4">
+        <a href="{{ route('teacher.exams.show', $exam) }}" class="text-sm text-gray-500 hover:underline">
+            &larr; Retour à {{ $exam->title }}
+        </a>
+    </div>
+
+    <div class="max-w-2xl">
+        <div class="bg-white rounded shadow-sm p-6">
+            <form method="POST" action="{{ route('teacher.questions.update', [$exam, $question]) }}" class="space-y-5">
+                @csrf
+                @method('PUT')
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Titre</label>
+                    <input type="text" name="title" value="{{ old('title', $question->title) }}"
+                           class="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
+                           required>
+                    @error('title') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Énoncé</label>
+                    <textarea name="question_text" rows="3"
+                              class="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
+                              required>{{ old('question_text', $question->question_text) }}</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                    <select name="type" id="typeSelect"
+                            class="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
+                        <option value="qcm" {{ old('type', $question->type) === 'qcm' ? 'selected' : '' }}>QCM</option>
+                        <option value="text" {{ old('type', $question->type) === 'text' ? 'selected' : '' }}>Texte libre</option>
+                        <option value="code" {{ old('type', $question->type) === 'code' ? 'selected' : '' }}>Code</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Points</label>
+                    <input type="number" name="points" value="{{ old('points', $question->points) }}" min="1"
+                           class="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
+                           required>
+                </div>
+
+                {{-- Section QCM --}}
+                <div id="qcmSection">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Réponses</label>
+                    <div id="answersList" class="space-y-2">
+                        @foreach(old('answers', $question->answers->toArray()) as $i => $answer)
+                            <div class="flex items-center gap-2">
+                                <input type="text" name="answers[{{ $i }}][answer_text]"
+                                       value="{{ $answer['answer_text'] ?? '' }}"
+                                       placeholder="Réponse {{ $i + 1 }}"
+                                       class="flex-1 border rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
+                                <label class="flex items-center gap-1 text-sm text-gray-600 whitespace-nowrap">
+                                    <input type="checkbox" name="answers[{{ $i }}][is_correct]" value="1"
+                                           {{ !empty($answer['is_correct']) ? 'checked' : '' }}>
+                                    Correcte
+                                </label>
+                                <button type="button" onclick="this.closest('.flex').remove()"
+                                        class="text-red-400 hover:text-red-600 text-xs">✕</button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <button type="button" id="addAnswer"
+                            class="mt-2 text-sm text-gray-500 hover:underline">+ Ajouter une réponse</button>
+                </div>
+
+                {{-- Section Code --}}
+                <div id="codeSection" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Langage</label>
+                        <select name="language"
+                                class="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
+                            <option value="">— Choisir —</option>
+                            <option value="javascript" {{ old('language', $question->language) === 'javascript' ? 'selected' : '' }}>JavaScript</option>
+                            <option value="python" {{ old('language', $question->language) === 'python' ? 'selected' : '' }}>Python</option>
+                            <option value="java" {{ old('language', $question->language) === 'java' ? 'selected' : '' }}>Java</option>
+                            <option value="php" {{ old('language', $question->language) === 'php' ? 'selected' : '' }}>PHP</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Code de départ</label>
+                        <textarea name="starter_code" rows="6"
+                                  class="w-full border rounded px-3 py-2 text-sm font-mono focus:outline-none">{{ old('starter_code', $question->starter_code) }}</textarea>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button type="submit"
+                            class="bg-gray-900 text-white px-5 py-2 rounded text-sm hover:bg-gray-700">
+                        Enregistrer
+                    </button>
+                    <a href="{{ route('teacher.exams.show', $exam) }}"
+                       class="px-5 py-2 rounded text-sm border text-gray-600 hover:bg-gray-50">
+                        Annuler
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+@endsection
+
+@push('scripts')
+    <script>
+        const typeSelect = document.getElementById('typeSelect');
+        const qcmSection = document.getElementById('qcmSection');
+        const codeSection = document.getElementById('codeSection');
+        const answersList = document.getElementById('answersList');
+        let answerIndex = {{ count(old('answers', $question->answers->toArray())) }};
+
+        function toggleSections() {
+            const type = typeSelect.value;
+            qcmSection.classList.toggle('hidden', type !== 'qcm');
+            codeSection.classList.toggle('hidden', type !== 'code');
+        }
+
+        typeSelect.addEventListener('change', toggleSections);
+        toggleSections();
+
+        document.getElementById('addAnswer').addEventListener('click', () => {
+            const div = document.createElement('div');
+            div.className = 'flex items-center gap-2';
+            div.innerHTML = `
+                <input type="text" name="answers[${answerIndex}][answer_text]"
+                       placeholder="Réponse ${answerIndex + 1}"
+                       class="flex-1 border rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400">
+                <label class="flex items-center gap-1 text-sm text-gray-600 whitespace-nowrap">
+                    <input type="checkbox" name="answers[${answerIndex}][is_correct]" value="1">
+                    Correcte
+                </label>
+                <button type="button" onclick="this.closest('.flex').remove()"
+                        class="text-red-400 hover:text-red-600 text-xs">✕</button>
+            `;
+            answersList.appendChild(div);
+            answerIndex++;
+        });
+    </script>
+@endpush
